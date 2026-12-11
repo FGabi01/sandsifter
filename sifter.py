@@ -816,6 +816,10 @@ def main():
             print("no resume file found")
             sys.exit(1)
 
+    if not os.path.isfile(INJECTOR) or not os.access(INJECTOR, os.X_OK):
+        sys.stderr.write("error: %s not found or not executable; run 'make' first\n" % INJECTOR)
+        sys.exit(1)
+
     if not os.path.exists(OUTPUT):
         os.makedirs(OUTPUT)
 
@@ -826,7 +830,11 @@ def main():
                 stderr=subprocess.PIPE
                 ).communicate()
     injector_bitness = injector_bitness.decode('latin-1')
-    arch = re.search(r".*(..)-bit.*", injector_bitness).group(1)
+    bitness = re.search(r".*(..)-bit.*", injector_bitness)
+    if not bitness:
+        sys.stderr.write("error: could not determine injector bitness from: %s\n" % injector_bitness.strip())
+        sys.exit(1)
+    arch = bitness.group(1)
 
     ts = ThreadState()
     signal.signal(signal.SIGINT, exit_handler)

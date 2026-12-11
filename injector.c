@@ -168,8 +168,10 @@ search_mode_t mode=TUNNEL;
 void* packet_buffer;
 char* packet;
 
-static char stack[SIGSTKSZ];
-stack_t ss = { .ss_size = SIGSTKSZ, .ss_sp = stack, };
+/* SIGSTKSZ is not a compile-time constant on glibc >= 2.34 */
+#define ALT_STACK_SIZE (64 * 1024)
+static char stack[ALT_STACK_SIZE];
+stack_t ss = { .ss_size = ALT_STACK_SIZE, .ss_sp = stack, };
 
 struct {
 	uint64_t dummy_stack_hi[256];

@@ -31,11 +31,13 @@
 
 all: injector
 
+# the injector relies on absolute addresses, so it cannot be built as PIE;
+# modern toolchains default to PIE
 injector: injector.o
-	$(CC) $(CFLAGS) $< -O3 -Wall -l:libcapstone.a -o $@ -pthread
+	$(CC) $(CFLAGS) $< -O3 -Wall -no-pie -l:libcapstone.a -o $@ -pthread
 
 %.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@ -Wall
+	$(CC) $(CFLAGS) -fno-pie -c $< -o $@ -Wall
 
 clean:
 	rm *.o injector
