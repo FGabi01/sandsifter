@@ -32,6 +32,19 @@ and complexity of your processor.  When it is complete, summarize the results:
 ./summarize.py data/log
 ```
 
+The interactive summarizer loads every anomaly and builds a catalog node per
+condensed instruction; logs with tens of millions of unique instructions need
+far more memory than most machines have.  For those, print a static,
+bounded-memory report instead:
+
+```
+./summarize_stream.py data/sync --arch 64
+```
+
+`data/sync` written by older versions has no `# arch:` header, so pass
+`--arch 32` or `--arch 64` to match the scan.  `--tsv groups.tsv` writes every
+condensed group for further analysis.
+
 ![demo_summarizer](references/summarizer.png)
 
 Typically, several million undocumented instructions on your processor will be

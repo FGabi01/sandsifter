@@ -279,6 +279,7 @@ class Poll:
                 f.write("#\n")
                 f.write("# %s\n" % command_line)
                 f.write("# %s\n" % injector.command)
+                f.write("# arch:        %s\n" % arch)
                 f.write("#\n")
                 f.write("# cpu:\n")
                 cpu = get_cpu_info()
