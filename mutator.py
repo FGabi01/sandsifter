@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+
 # instruction mutator
 
 #
@@ -14,6 +16,7 @@
 import sys
 import subprocess
 import random
+import re
 from struct import *
 from capstone import *
 from collections import namedtuple
@@ -22,9 +25,9 @@ from collections import deque
 Result = namedtuple('Result', 'valid length signum sicode')
 
 class insn:
-    raw = ""
+    raw = b""
     processed = False
-    pad = ""
+    pad = b""
     mnemonic = ""
     op_str = ""
     r = Result(False, 0, 0, 0)
@@ -37,36 +40,36 @@ MUTATIONS = 10
 injector = None
 
 prefixes=[
-    "\xf0", # lock
-    "\xf2", # repne / bound
-    "\xf3", # rep
-    "\x2e", # cs / branch taken
-    "\x36", # ss / branch not taken
-    "\x3e", # ds
-    "\x26", # es
-    "\x64", # fs
-    "\x65", # gs
-    "\x66", # data
-    "\x67"  # addr
+    b"\xf0", # lock
+    b"\xf2", # repne / bound
+    b"\xf3", # rep
+    b"\x2e", # cs / branch taken
+    b"\x36", # ss / branch not taken
+    b"\x3e", # ds
+    b"\x26", # es
+    b"\x64", # fs
+    b"\x65", # gs
+    b"\x66", # data
+    b"\x67"  # addr
     ]
 
 injector_bitness, errors = subprocess.Popen(['file', 'injector'], stdout=subprocess.PIPE, stderr=subprocess.PIPE).communicate()
-arch = re.search(r".*(..)-bit.*", injector_bitness).group(1)
+arch = re.search(r".*(..)-bit.*", injector_bitness.decode('latin-1')).group(1)
 
 if arch == "64":
     # rex prefixes
     prefixes.extend([
-        "\x40", "\x41", "\x42", "\x43", "\x44", "\x45", "\x46", "\x47",
-        "\x48", "\x49", "\x4a", "\x4b", "\x4c", "\x4d", "\x4e", "\x4f"
+        b"\x40", b"\x41", b"\x42", b"\x43", b"\x44", b"\x45", b"\x46", b"\x47",
+        b"\x48", b"\x49", b"\x4a", b"\x4b", b"\x4c", b"\x4d", b"\x4e", b"\x4f"
         ])
 
 def rand_byte():
-    return chr(random.randint(0,255))
+    return bytes([random.randint(0,255)])
 
 # generate an approximate seed instruction
 # it is probably fine to just randomize the whole thing
 def generate_seed():
-    b=""
+    b=b""
 
     # prefix
     if random.randint(0,1)==1:
@@ -77,10 +80,10 @@ def generate_seed():
     if o==1:
         b+=rand_byte()
     elif o==2:
-        b+="\x0f"
+        b+=b"\x0f"
         b+=rand_byte()
     elif o==3:
-        b+="\x0f\x38"
+        b+=b"\x0f\x38"
         b+=rand_byte()
 
     # modr/m
@@ -89,16 +92,16 @@ def generate_seed():
     # sib
 
     # disp
-    b+="".join(rand_byte() for _ in range(4))
+    b+=b"".join(rand_byte() for _ in range(4))
 
     # imm
-    b+="".join(rand_byte() for _ in range(4))
+    b+=b"".join(rand_byte() for _ in range(4))
 
     return b
 
 def fix(b):
     if len(b) < INSN_BYTES:
-        return b + "".join(rand_byte() for _ in range(INSN_BYTES-len(b)))
+        return b + b"".join(rand_byte() for _ in range(INSN_BYTES-len(b)))
     else:
         return b[:INSN_BYTES]
 
@@ -116,11 +119,11 @@ def mutate(b):
     elif mutation == 3:
         # increment random byte
         i = random.randint(0,len(b)-1)
-        b = b[:i] + chr((ord(b[i])+1)%256) + b[i+1:]
+        b = b[:i] + bytes([(b[i]+1)%256]) + b[i+1:]
     elif mutation == 4:
         # decrement random byte
         i = random.randint(0,len(b)-1)
-        b = b[:i] + chr((ord(b[i])-1)%256) + b[i+1:]
+        b = b[:i] + bytes([(b[i]-1)%256]) + b[i+1:]
     elif mutation == 5:
         # overwrite random byte
         i = random.randint(0,len(b)-1)
@@ -142,7 +145,7 @@ def init_mutator():
 
 def disas(b):
     try:
-        (address, size, mnemonic, op_str) = md.disasm_lite(b, 0x1000, 1).next()
+        (address, size, mnemonic, op_str) = next(md.disasm_lite(b, 0x1000, 1))
     except StopIteration:
         mnemonic="(unk)"
         op_str=""
@@ -150,6 +153,7 @@ def disas(b):
 
 def run(b):
     injector.stdin.write(b)
+    injector.stdin.flush()
     o = injector.stdout.read(INSN_BYTES)
     o = injector.stdout.read(4*RET_INTS)
     return Result(*unpack('iiii', o))
@@ -158,7 +162,7 @@ def process(i):
     i.processed = True
     i.pad = fix(i.raw)
     (i.mnemonic, i.op_str) = disas(i.pad)
-    sys.stdout.write("%s ... %10s %-45s " % ("".join("{:02x}".format(ord(c)) for c in i.pad[:8]), i.mnemonic, i.op_str))
+    sys.stdout.write("%s ... %10s %-45s " % ("".join("{:02x}".format(c) for c in i.pad[:8]), i.mnemonic, i.op_str))
     sys.stdout.flush()
     i.r = run(i.pad)
     sys.stdout.write("%3d %3d %3d %3d" % (i.r.valid, i.r.length, i.r.signum, i.r.sicode))
@@ -212,4 +216,3 @@ try:
     injector.kill()
 except OSError:
     pass
-

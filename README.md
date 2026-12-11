@@ -72,9 +72,10 @@ Sandsifter requires first installing the Capstone disassembler:
 http://www.capstone-engine.org/.  Capstone can typically be installed with:
 
 ```
-sudo apt-get install libcapstone3 libcapstone-dev
-sudo pip install capstone
+sudo apt-get install libcapstone-dev python3-capstone
 ```
+
+The tools run on Python 3.
 
 Sandsifter can be built with:
 
