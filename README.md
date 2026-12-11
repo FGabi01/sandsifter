@@ -75,7 +75,14 @@ http://www.capstone-engine.org/.  Capstone can typically be installed with:
 sudo apt-get install libcapstone-dev python3-capstone
 ```
 
-The tools run on Python 3.
+On Arch:
+
+```
+sudo pacman -S capstone
+```
+
+The Makefile links the static Capstone when it is installed and falls back to
+the shared library otherwise.  The tools run on Python 3.
 
 Sandsifter can be built with:
 

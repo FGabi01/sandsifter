@@ -31,10 +31,19 @@
 
 all: injector
 
+# the static capstone enables side-by-side 32/64-bit builds; distributions that
+# ship only the shared library (e.g. Arch's capstone package) still link
+CAPSTONE_STATIC := $(shell $(CC) $(CFLAGS) -print-file-name=libcapstone.a)
+ifeq ($(wildcard $(CAPSTONE_STATIC)),)
+CAPSTONE_LIB ?= -lcapstone
+else
+CAPSTONE_LIB ?= -l:libcapstone.a
+endif
+
 # the injector relies on absolute addresses, so it cannot be built as PIE;
 # modern toolchains default to PIE
 injector: injector.o
-	$(CC) $(CFLAGS) $< -O3 -Wall -no-pie -l:libcapstone.a -o $@ -pthread
+	$(CC) $(CFLAGS) $< -O3 -Wall -no-pie $(CAPSTONE_LIB) -o $@ -pthread
 
 %.o: %.c
 	$(CC) $(CFLAGS) -fno-pie -c $< -o $@ -Wall
