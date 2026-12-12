@@ -307,10 +307,12 @@ typedef struct {
 } ignore_pre_t;
 
 ignore_pre_t prefix_blacklist[]={
-#if !__x86_64__
-	/* avoid overwriting tls or something in 32 bit code */
+	/* fs/gs memory operands are relative to the thread-local area.  the
+	 * search registers are zeroed (except the dummy stack pointer), so
+	 * small displacements land in the TCB; a write there corrupts the
+	 * injector's own thread state and wedges the scan. */
+	{ "\x64", "fs" },
 	{ "\x65", "gs" },
-#endif
 	{ NULL, NULL }
 };
 

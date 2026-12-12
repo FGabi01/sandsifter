@@ -262,6 +262,12 @@ command line, or cycled via hotkeys.
 	of prefix bytes to explore, with each additional prefix byte increasing the
 	search space by around a factor of 10.  Limit prefix bytes with the -P flag.
 
+* FS/GS prefixes
+
+	Instructions with fs/gs segment overrides are skipped.  With the search
+	registers zeroed, their memory operands are small displacements from the
+	thread-local area, and a write there corrupts the fuzzing process itself.
+
 * Colors
 
 	The interface for the sifter is designed for a 256 color terminal.  While
