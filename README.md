@@ -153,6 +153,10 @@ Sifter flags:
 
 --low-mem
 	do not store results in memory
+
+--stall-timeout SECONDS
+	stop the injector if it produces no results for this long (0 disables;
+	default: 120)
 ```
 
 Injector flags:

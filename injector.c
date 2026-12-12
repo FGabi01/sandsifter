@@ -407,10 +407,11 @@ void sync_fflush(FILE* f, bool force)
 		stdout_sync_counter++;
 		if (stdout_sync_counter==SYNC_LINES_STDOUT || force) {
 			stdout_sync_counter=0;
-			pthread_mutex_lock(output_mutex);
+			/* one job owns the buffer; locking only protects forked jobs */
+			if (config.jobs>1) pthread_mutex_lock(output_mutex);
 			fwrite(stdout_buffer, stdout_buffer_pos-stdout_buffer, 1, f);
 			fflush(f);
-			pthread_mutex_unlock(output_mutex);
+			if (config.jobs>1) pthread_mutex_unlock(output_mutex);
 			stdout_buffer_pos=stdout_buffer;
 		}
 	}
@@ -418,10 +419,10 @@ void sync_fflush(FILE* f, bool force)
 		stderr_sync_counter++;
 		if (stderr_sync_counter==SYNC_LINES_STDERR || force) {
 			stderr_sync_counter=0;
-			pthread_mutex_lock(output_mutex);
+			if (config.jobs>1) pthread_mutex_lock(output_mutex);
 			fwrite(stderr_buffer, stderr_buffer_pos-stderr_buffer, 1, f);
 			fflush(f);
-			pthread_mutex_unlock(output_mutex);
+			if (config.jobs>1) pthread_mutex_unlock(output_mutex);
 			stderr_buffer_pos=stderr_buffer;
 		}
 	}
@@ -507,7 +508,10 @@ bool move_next_range(void)
 			break;
 		case BRUTE:
 		case TUNNEL:
-			pthread_mutex_lock(pool_mutex);
+			/* one job owns the range state; with a single process there is
+			 * no contention, and a mutex corrupted by injected code would
+			 * deadlock the only thread forever */
+			if (config.jobs>1) pthread_mutex_lock(pool_mutex);
 			search_range.started=false;
 			if (memcmp(range_marker->bytes, total_range.end.bytes,
 						sizeof(range_marker->bytes))==0) {
@@ -536,7 +540,7 @@ bool move_next_range(void)
 
 				*range_marker=search_range.end;
 			}
-			pthread_mutex_unlock(pool_mutex);
+			if (config.jobs>1) pthread_mutex_unlock(pool_mutex);
 			break;
 		default:
 			assert(0);

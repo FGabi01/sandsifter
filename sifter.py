@@ -722,12 +722,15 @@ def dump_artifacts(r, injector, command_line):
 
 def cleanup(gui, poll, injector, ts, tests, command_line, args):
     ts.run = False
+    ts.pause = False
     if gui:
         gui.stop()
-    if poll:
-        poll.stop()
+    # stop the injector before joining the poll thread, which may be blocked
+    # reading a stalled injector's output
     if injector:
         injector.stop()
+    if poll:
+        poll.stop()
 
     '''
     # doesn't work
@@ -793,6 +796,10 @@ def main():
     parser.add_argument("--low-mem", action="store_true", default=False,
             help="do not store results in memory"
             )
+    parser.add_argument("--stall-timeout", type=int, default=120, metavar="SECONDS",
+            help="stop the injector if it produces no results for this long\
+            (0 disables; default: 120)"
+            )
     parser.add_argument("injector_args", nargs=argparse.REMAINDER)
 
     args = parser.parse_args()
@@ -854,8 +861,30 @@ def main():
     gui = Gui(ts, injector, tests, args.tick)
     gui.start()
 
+    last_count = tests.ic
+    last_progress = time.time()
+
     while ts.run:
         time.sleep(.1)
+
+        # a paused search produces no results on purpose
+        if ts.pause:
+            last_count = tests.ic
+            last_progress = time.time()
+            continue
+
+        if tests.ic != last_count:
+            last_count = tests.ic
+            last_progress = time.time()
+            continue
+
+        if args.stall_timeout > 0 and injector.process and \
+                injector.process.poll() is None and \
+                time.time() - last_progress >= args.stall_timeout:
+            sys.stderr.write("\nwarning: injector produced no results for %d seconds; stopping\n" %
+                    args.stall_timeout)
+            sys.stderr.flush()
+            ts.run = False
 
     cleanup(gui, poll, injector, ts, tests, command_line, args)
 
